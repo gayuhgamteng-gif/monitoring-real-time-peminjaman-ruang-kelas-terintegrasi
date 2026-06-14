@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>SmartSpace: Monitoring & Peminjaman Ruang Kelas Real-Time</title>
+  <!-- Tailwind CSS + Font Awesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- custom config tailwind (optional) -->
+  <style>
+    /* transisi halus untuk card dan tombol */
+    .card-transition {
+      transition: all 0.2s ease;
+    }
+    .countdown-text {
+      font-feature-settings: "tnum";
+      font-variant-numeric: tabular-nums;
+    }
+    /* scrollbar modern */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e0;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-gray-100 font-sans antialiased">
+
+  <div class="container mx-auto px-4 py-6 max-w-7xl">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+      <div>
+        <h1 class="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-indigo-700 to-blue-700">
+          <i class="fas fa-chalkboard-user mr-2 text-indigo-600"></i> SmartSpace
+        </h1>
+        <p class="text-gray-500 mt-1">Monitoring real-time & peminjaman ruang kelas terintegrasi</p>
+      </div>
+      <div class="flex gap-3">
+        <button id="refreshNowBtn" class="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-2 text-sm font-medium">
+          <i class="fas fa-sync-alt"></i> Refresh
+        </button>
+        <button id="resetDemoBtn" class="bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-2 text-sm font-medium">
+          <i class="fas fa-database"></i> Data Demo
+        </button>
+      </div>
+    </div>
+
+    <!-- Monitoring Grid: status ruang real-time -->
+    <div class="mb-10">
+      <div class="flex items-center gap-3 mb-4">
+        <i class="fas fa-tv text-indigo-500 text-xl"></i>
+        <h2 class="text-2xl font-bold text-gray-800">Monitoring Ruang · <span id="liveClock" class="text-sm font-mono bg-gray-200 px-2 py-1 rounded-lg">--:--:--</span></h2>
+        <span class="ml-auto text-xs bg-green-100 text-green-700 px-3 py-1 rounded-full"><i class="fas fa-circle text-[10px] mr-1 text-green-500"></i> Live update tiap detik</span>
+      </div>
+      <div id="roomsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+        <!-- Card ruang akan di-render oleh JS -->
+      </div>
+    </div>
+
+    <!-- Dua Kolom: Form Peminjaman + Daftar Peminjaman -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Form Peminjaman -->
+      <div class="lg:col-span-1 bg-white rounded-2xl shadow-lg p-5 border border-gray-100">
+        <div class="flex items-center gap-2 border-b pb-3 mb-4 border-indigo-100">
+          <i class="fas fa-calendar-plus text-indigo-500 text-xl"></i>
+          <h3 class="text-xl font-semibold text-gray-800">Peminjaman Baru</h3>
+        </div>
+        <form id="bookingForm">
+          <div class="mb-4">
+            <label class="block text-gray-700 text-sm font-semibold mb-1">Nama Peminjam <span class="text-red-500">*</span></label>
+            <input type="text" id="borrowerName" required class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none transition" placeholder="Contoh: Dr. Andi / Kelas XII IPA">
+          </div>
+          <div class="mb-4">
+            <label class="block text-gray-700 text-sm font-semibold mb-1">Ruang Kelas <span class="text-red-500">*</span></label>
+            <select id="roomSelect" required class="w-full border border-gray-300 rounded-xl px-4 py-2.5 bg-white focus:ring-indigo-300">
+              <option value="">-- Pilih Ruang --</option>
+              <option value="R101">🏫 Kelas Marwa</option>
+              <option value="R102">🏫 Kelas Sofa</option>
+              <option value="R103">🏫 Kelas Mutiara</option>
+              <option value="LAB">💻 Lab Komputer</option>
+              <option value="AULA">🎤 Aula Serbaguna</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <div>
+              <label class="block text-gray-700 text-sm font-semibold mb-1">Mulai</label>
+              <input type="datetime-local" id="startTime" required class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label class="block text-gray-700 text-sm font-semibold mb-1">Selesai</label>
+              <input type="datetime-local" id="endTime" required class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm">
+            </div>
+          </div>
+          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+            <i class="fas fa-bookmark"></i> Ajukan Peminjaman
+          </button>
+        </form>
+        <div id="formMessage" class="mt-3 text-xs text-center text-red-500 hidden"></div>
+      </div>
+
+      <!-- Daftar Peminjaman (terintegrasi) -->
+      <div class="lg:col-span-2 bg-white rounded-2xl shadow-lg p-5 border border-gray-100">
+        <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+          <div class="flex items-center gap-2">
+            <i class="fas fa-list-check text-emerald-600 text-xl"></i>
+            <h3 class="text-xl font-semibold text-gray-800">Daftar Peminjaman</h3>
+            <span id="bookingCount" class="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <button id="clearExpiredBtn" class="text-xs bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition"><i class="fas fa-eraser"></i> Bersihkan expired</button>
+        </div>
+        <div class="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl">
+          <table class="min-w-full divide-y divide-gray-200 text-sm">
+            <thead class="bg-gray-50 sticky top-0">
+              <tr>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Ruang</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Peminjam</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Waktu Mulai</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Waktu Selesai</th>
+                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="bookingsTableBody" class="divide-y divide-gray-100 bg-white">
+              <!-- dynamic rows -->
+            </tbody>
+          </table>
+          <div id="emptyBookings" class="text-center py-8 text-gray-400 hidden">Belum ada peminjaman. Buat peminjaman baru!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="text-center text-xs text-gray-400 py-6 border-t mt-6">
+    <i class="fas fa-charging-station"></i> Monitoring real-time & peminjaman terintegrasi | data tersimpan di lokal browser
+  </footer>
+
+  <script>
+    // ---------- KONFIGURASI RUANG ----------
+    const ROOMS = [
+      { id: "R.Marwa", name: "🏫 Kelas Marwa", icon: "fa-door-open" },
+      { id: "R.Sofa", name: "🏫 Kelas Sofa", icon: "fa-door-open" },
+      { id: "R.Mutiara", name: "🏫 Kelas Mutiara", icon: "fa-door-open" },
+      { id: "LAB", name: "💻 Lab Komputer", icon: "fa-laptop-code" },
+      { id: "AULA", name: "🎤 Aula Serbaguna", icon: "fa-chalkboard" }
+    ];
+
+    // ---------- STORAGE KEY ----------
+    const STORAGE_KEY = "smartspace_bookings";
+
+    // Global bookings array
+    let bookings = [];
+
+    // Helper: konversi datetime-local string ke timestamp (local time)
+    function localDateTimeToTimestamp(datetimeLocalStr) {
+      if (!datetimeLocalStr) return NaN;
+      // format "YYYY-MM-DDThh:mm"
+      const [datePart, timePart] = datetimeLocalStr.split('T');
+      const [year, month, day] = datePart.split('-').map(Number);
+      const [hour, minute] = timePart.split(':').map(Number);
+      // Membuat Date lokal (month index 0)
+      return new Date(year, month-1, day, hour, minute).getTime();
+    }
+
+    // Format timestamp ke string lokal: dd/mm/yyyy HH:MM
+    function formatTimestamp(timestamp) {
+      if (!timestamp) return '-';
+      const d = new Date(timestamp);
+      return `${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getFullYear()} ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+    }
+
+    // Cek overlap antar dua rentang (start, end) timestamp
+    function isOverlap(startA, endA, startB, endB) {
+      return (startA < endB && endA > startB);
+    }
+
+    // Validasi konflik dengan booking yang sudah ada (kecuali excludeId)
+    function hasConflict(newBooking, excludeId = null) {
+      for (let b of bookings) {
+        if (excludeId !== null && b.id === excludeId) continue;
+        if (b.room === newBooking.room) {
+          if (isOverlap(newBooking.start, newBooking.end, b.start, b.end)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    // Simpan ke localStorage
+    function persistBookings() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings));
+    }
+
+    // Muat dari localStorage, jika kosong buat data demo relatif waktu sekarang
+    function loadInitialBookings() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        bookings = JSON.parse(stored);
+        // bersihkan expired secara awal (validasi)
+        cleanExpiredBookings(false);
+        persistBookings();
+      } else {
+        generateDemoData();
+      }
+    }
+
+    // Generate data demo real-time (aktif & akan datang)
+    function generateDemoData() {
+      const now = Date.now();
+      const newBookings = [];
+      // Demo 1: Kelas 101 dipinjam mulai sekarang + 2 menit, durasi 35 menit (akan aktif dalam beberapa detik/menit)
+      const start1 = now + (2 * 60 * 1000);
+      const end1 = start1 + (35 * 60 * 1000);
+      // Demo 2: Lab Komputer dipinjam sekarang juga selama 45 menit -> langsung aktif
+      const start2 = now - (1 * 60 * 1000); // biar sedikit lampau? lebih baik mulai 1 menit lalu agar aktif, tapi user lihat status dipinjam
+      const end2 = now + (44 * 60 * 1000);
+      // Demo 3: Aula untuk besok (esok hari) tidak pengaruh status realtime
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      tomorrow.setHours(10,0,0,0);
+      const start3 = tomorrow.getTime();
+      const end3 = start3 + (2 * 60 * 60 * 1000);
+      
+      newBookings.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-1',
+        room: "R101",
+        name: "Demo: Rapat Guru",
+        start: start1,
+        end: end1,
+        createdAt: now
+      });
+      newBookings.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-2',
+        room: "LAB",
+        name: "Demo: Praktikum TI",
+        start: start2,
+        end: end2,
+        createdAt: now
+      });
+      newBookings.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-3',
+        room: "AULA",
+        name: "Demo: Seminar Besok",
+        start: start3,
+        end: end3,
+        createdAt: now
+      });
+      bookings = newBookings;
+      // hapus yang sudah expired jika ada (start2 mungkin sudah lewat? demo start2 mundur 1 menit -> aktif)
+      cleanExpiredBookings(false);
+      persistBookings();
+    }
+
+    // Hapus semua booking yang waktu selesai <= current time
+    function cleanExpiredBookings(save = true) {
+      const now = Date.now();
+      const beforeCount = bookings.length;
+      bookings = bookings.filter(b => b.end > now);
+      if (save && beforeCount !== bookings.length) {
+        persistBookings();
+      }
+      return beforeCount - bookings.length;
+    }
+
+    // Tambah booking baru
+    function addBooking(room, name, start, end) {
+      if (start >= end) {
+        throw new Error("Waktu selesai harus setelah waktu mulai");
+      }
+      const now = Date.now();
+      if (start < now - 60000) { // toleransi 1 menit biar ga terlalu strict
+        throw new Error("Tidak bisa meminjam di masa lalu, pilih waktu mulai dari sekarang atau mendatang");
+      }
+      const newBooking = {
+        id: crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random(),
+        room: room,
+        name: name.trim(),
+        start: start,
+        end: end,
+        createdAt: now
+      };
+      if (hasConflict(newBooking)) {
+        throw new Error("Ruangan sudah dipinjam pada rentang waktu tersebut! Silakan cek jadwal.");
+      }
+      bookings.push(newBooking);
+      persistBookings();
+      return newBooking;
+    }
+
+    // Hapus booking berdasarkan ID
+    function deleteBookingById(id) {
+      bookings = bookings.filter(b => b.id !== id);
+      persistBookings();
+    }
+
+    // Reset semua data ke demo
+    function resetToDemo() {
+      generateDemoData();
+      refreshAllUI();
+      showFormMessage("Data demo berhasil dimuat", false);
+    }
+
+    // ----- RENDER MONITORING RUANG (real-time) -----
+    function renderRooms() {
+      const container = document.getElementById("roomsGrid");
+      if (!container) return;
+      const now = Date.now();
+      let html = '';
+      for (let room of ROOMS) {
+        // Cari booking aktif di ruang ini (start <= now <= end)
+        const activeBooking = bookings.find(b => b.room === room.id && b.start <= now && b.end > now);
+        const isBooked = !!activeBooking;
+        let statusColor = isBooked ? "bg-red-50 border-red-200" : "bg-emerald-50 border-emerald-200";
+        let badgeColor = isBooked ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700";
+        let statusText = isBooked ? "DIPINJAM" : "TERSEDIA";
+        let iconStatus = isBooked ? "fa-lock" : "fa-unlock-alt";
+        
+        // Hitung countdown jika dipinjam
+        let countdownHtml = '';
+        let peminjamInfo = '';
+        if (isBooked && activeBooking) {
+          const sisaMs = activeBooking.end - now;
+          const sisaMenit = Math.floor(sisaMs / 60000);
+          const sisaDetik = Math.floor((sisaMs % 60000) / 1000);
+          countdownHtml = `<div class="mt-2 text-xs font-mono countdown-text bg-white/70 rounded-full px-2 py-0.5 inline-block"><i class="fas fa-hourglass-half mr-1"></i> ${sisaMenit}m ${sisaDetik}s</div>`;
+          peminjamInfo = `<div class="text-xs font-medium text-gray-700 mt-1 truncate"><i class="fas fa-user mr-1"></i> ${escapeHtml(activeBooking.name)}</div>`;
+        } else {
+          // Tampilkan jadwal berikutnya jika ada (optional)
+          const nextBooking = bookings.filter(b => b.room === room.id && b.start > now).sort((a,b)=> a.start - b.start)[0];
+          if (nextBooking) {
+            peminjamInfo = `<div class="text-xs text-gray-500 mt-1"><i class="far fa-clock"></i> Berikutnya: ${formatTimestamp(nextBooking.start)}</div>`;
+          }
+        }
+        
+        html += `
+          <div class="rounded-2xl shadow-md p-4 ${statusColor} border card-transition hover:shadow-lg transition-all">
+            <div class="flex justify-between items-start">
+              <div class="flex items-center gap-2">
+                <i class="fas ${room.icon || 'fa-building'} text-indigo-500 text-lg"></i>
+                <h3 class="font-bold text-gray-800 text-lg">${room.name}</h3>
+              </div>
+              <span class="text-[11px] font-bold px-2 py-1 rounded-full ${badgeColor}"><i class="fas ${iconStatus} mr-1"></i>${statusText}</span>
+            </div>
+            <div class="mt-3">
+              ${peminjamInfo}
+              ${countdownHtml}
+              ${isBooked && activeBooking ? `<div class="text-xs text-gray-500 mt-1"><i class="far fa-calendar-alt"></i> Selesai: ${formatTimestamp(activeBooking.end)}</div>` : `<div class="text-xs text-gray-400 mt-2"><i class="fas fa-check-circle"></i> Siap digunakan</div>`}
+            </div>
+            <div class="mt-3 text-right">
+              <button onclick="quickBookRoom('${room.id}')" class="text-xs bg-white/70 hover:bg-indigo-50 text-indigo-600 px-2 py-1 rounded-lg transition"><i class="fas fa-pen"></i> Pesan</button>
+            </div>
+          </div>
+        `;
+      }
+      container.innerHTML = html;
+    }
+
+    // Fungsi quick book: isi form dengan ruang yg dipilih
+    window.quickBookRoom = (roomId) => {
+      const roomSelect = document.getElementById("roomSelect");
+      if (roomSelect) {
+        roomSelect.value = roomId;
+        // scroll ke form
+        document.getElementById("bookingForm")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        // kasih feedback
+        const msgDiv = document.getElementById("formMessage");
+        msgDiv.innerText = `Ruang dipilih: ${ROOMS.find(r=> r.id === roomId)?.name || roomId}`;
+        msgDiv.classList.remove("hidden", "text-red-500");
+        msgDiv.classList.add("text-indigo-600");
+        setTimeout(() => msgDiv.classList.add("hidden"), 2000);
+      }
+    };
+
+    // Render daftar peminjaman di tabel
+    function renderBookingList() {
+      const tbody = document.getElementById("bookingsTableBody");
+      const emptyDiv = document.getElementById("emptyBookings");
+      const countSpan = document.getElementById("bookingCount");
+      if (!tbody) return;
+      
+      if (bookings.length === 0) {
+        tbody.innerHTML = '';
+        emptyDiv.classList.remove("hidden");
+        countSpan.innerText = "0";
+        return;
+      }
+      emptyDiv.classList.add("hidden");
+      countSpan.innerText = bookings.length;
+      
+      // urutkan berdasarkan start terdekat
+      const sorted = [...bookings].sort((a,b) => a.start - b.start);
+      tbody.innerHTML = sorted.map(booking => {
+        const roomObj = ROOMS.find(r => r.id === booking.room);
+        const roomDisplay = roomObj ? roomObj.name : booking.room;
+        return `
+          <tr class="hover:bg-gray-50 transition">
+            <td class="px-4 py-3 font-medium text-gray-800">${roomDisplay}</td>
+            <td class="px-4 py-3 text-gray-700">${escapeHtml(booking.name)}</td>
+            <td class="px-4 py-3 text-xs text-gray-500">${formatTimestamp(booking.start)}</td>
+            <td class="px-4 py-3 text-xs text-gray-500">${formatTimestamp(booking.end)}</td>
+            <td class="px-4 py-3 text-center">
+              <button onclick="cancelBooking('${booking.id}')" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-full px-2 py-1 transition text-sm"><i class="fas fa-trash-alt"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+    
+    // Fungsi cancel booking global
+    window.cancelBooking = (id) => {
+      if (confirm("Batalkan peminjaman ini?")) {
+        deleteBookingById(id);
+        refreshAllUI();
+        showFormMessage("Peminjaman dibatalkan", false);
+      }
+    };
+    
+    // Bersihkan semua expired manual
+    function manualCleanExpired() {
+      const removed = cleanExpiredBookings(true);
+      refreshAllUI();
+      if (removed > 0) showFormMessage(`${removed} peminjaman kadaluarsa dihapus`, false);
+      else showFormMessage("Tidak ada peminjaman kadaluarsa", false);
+    }
+    
+    // Helper escape html
+    function escapeHtml(str) {
+      if(!str) return '';
+      return str.replace(/[&<>]/g, function(m) {
+        if(m === '&') return '&amp;';
+        if(m === '<') return '&lt;';
+        if(m === '>') return '&gt;';
+        return m;
+      });
+    }
+    
+    function showFormMessage(msg, isError = true) {
+      const msgDiv = document.getElementById("formMessage");
+      msgDiv.innerText = msg;
+      msgDiv.classList.remove("hidden");
+      if (isError) {
+        msgDiv.classList.add("text-red-600", "font-medium");
+        msgDiv.classList.remove("text-indigo-600");
+      } else {
+        msgDiv.classList.add("text-green-600", "font-medium");
+        msgDiv.classList.remove("text-red-600");
+      }
+      setTimeout(() => {
+        msgDiv.classList.add("hidden");
+      }, 3000);
+    }
+    
+    // Refresh semua UI (rooms, tabel, jam)
+    function refreshAllUI() {
+      renderRooms();
+      renderBookingList();
+      updateLiveClock();
+    }
+    
+    // Live clock realtime
+    function updateLiveClock() {
+      const clockSpan = document.getElementById("liveClock");
+      if (clockSpan) {
+        const now = new Date();
+        clockSpan.innerText = now.toLocaleTimeString('id-ID');
+      }
+    }
+    
+    // Proses submit form peminjaman
+    function handleBookingSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById("borrowerName").value.trim();
+      const room = document.getElementById("roomSelect").value;
+      const startStr = document.getElementById("startTime").value;
+      const endStr = document.getElementById("endTime").value;
+      
+      if (!name || !room || !startStr || !endStr) {
+        showFormMessage("Semua field harus diisi!", true);
+        return;
+      }
+      const startTime = localDateTimeToTimestamp(startStr);
+      const endTime = localDateTimeToTimestamp(endStr);
+      if (isNaN(startTime) || isNaN(endTime)) {
+        showFormMessage("Format tanggal/waktu tidak valid", true);
+        return;
+      }
+      try {
+        addBooking(room, name, startTime, endTime);
+        // reset form kecuali nama (optional) 
+        document.getElementById("startTime").value = "";
+        document.getElementById("endTime").value = "";
+        document.getElementById("borrowerName").value = "";
+        document.getElementById("roomSelect").value = "";
+        refreshAllUI();
+        showFormMessage("✅ Peminjaman berhasil ditambahkan!", false);
+      } catch (err) {
+        showFormMessage(err.message, true);
+      }
+    }
+    
+    // setInterval untuk monitoring real-time (cek expired & update countdown)
+    let intervalId = null;
+    function startRealtimeMonitor() {
+      if (intervalId) clearInterval(intervalId);
+      intervalId = setInterval(() => {
+        // bersihkan booking kadaluarsa
+        const changed = cleanExpiredBookings(true);
+        // update tampilan hanya jika ada perubahan atau setiap detik untuk countdown
+        refreshAllUI();
+        // optional: jika tidak ada perubahan, countdown tetap refresh
+      }, 1000);
+    }
+    
+    // Inisialisasi event listener dan muat data
+    function init() {
+      loadInitialBookings();
+      startRealtimeMonitor();
+      refreshAllUI();
+      
+      // Form submit
+      const form = document.getElementById("bookingForm");
+      form.addEventListener("submit", handleBookingSubmit);
+      
+      // Tombol refresh manual
+      document.getElementById("refreshNowBtn").addEventListener("click", () => {
+        cleanExpiredBookings(true);
+        refreshAllUI();
+        showFormMessage("Data terbaru dimuat", false);
+      });
+      // Reset Demo
+      document.getElementById("resetDemoBtn").addEventListener("click", () => {
+        if(confirm("Reset ke data demo? Semua peminjaman saat ini akan diganti.")) {
+          resetToDemo();
+        }
+      });
+      // Bersihkan expired
+      document.getElementById("clearExpiredBtn").addEventListener("click", manualCleanExpired);
+      
+      // set min datetime-local untuk form ke sekarang
+      const nowLocal = new Date();
+      nowLocal.setMinutes(nowLocal.getMinutes() - nowLocal.getTimezoneOffset());
+      const minDateTime = nowLocal.toISOString().slice(0, 16);
+      const startInput = document.getElementById("startTime");
+      const endInput = document.getElementById("endTime");
+      if(startInput) startInput.min = minDateTime;
+      if(endInput) endInput.min = minDateTime;
+    }
+    
+    // jalankan saat DOM ready
+    document.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
